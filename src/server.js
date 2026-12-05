@@ -60,3 +60,8 @@ app.post('/quote', async (req, res) => {
 const topic = await initLedger();
 const port = process.env.PORT || 3000;
 app.listen(port, () => console.log(`tare on :${port}, payTo ${PAY_TO}, ledger ${topic}`));
+
+// Render free tier sleeps after 15 min without inbound traffic; ping our public URL to stay awake
+if (process.env.RENDER_EXTERNAL_URL) {
+  setInterval(() => fetch(process.env.RENDER_EXTERNAL_URL).catch(() => {}), 10 * 60_000);
+}
