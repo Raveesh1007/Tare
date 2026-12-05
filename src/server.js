@@ -5,6 +5,7 @@ import { HTTPFacilitatorClient } from '@x402/core/server';
 import { ExactHederaScheme } from '@x402/hedera/exact/server';
 import { getQuote } from './uniswap.js';
 import { initLedger, record } from './ledger.js';
+import { issue, claimRefund } from './guarantee.js';
 import { Agent, setGlobalDispatcher } from 'undici';
 
 // some links take >10s to connect to the facilitator
@@ -19,10 +20,13 @@ const tinybars = (hbar) => String(Math.round(hbar * 1e8));
 const resourceServer = new x402ResourceServer(new HTTPFacilitatorClient({ url: FACILITATOR }))
   .register(NETWORK, new ExactHederaScheme());
 
-resourceServer.onAfterSettle(async ({ result, requirements }) => {
+resourceServer.onAfterSettle(async ({ result, requirements, transportContext }) => {
   console.log('sale settled', result.transaction, result.payer);
+  // the sale and its quote commitment go in one HCS message, so every guarantee is tied to a settled payment
+  let guarantee = null;
+  try { guarantee = JSON.parse(transportContext.responseBody.toString()).guarantee ?? null; } catch { /* no body */ }
   // don't hold the buyer's response on the HCS write
-  record('sale', Number(result.amount ?? requirements.amount) / 1e8, result.transaction, { payer: result.payer })
+  record('sale', Number(result.amount ?? requirements.amount) / 1e8, result.transaction, { payer: result.payer, ...guarantee })
     .catch((e) => console.error('ledger write failed', result.transaction, e.message));
 });
 
@@ -51,9 +55,21 @@ app.post('/quote', async (req, res) => {
     return res.status(400).json({ error: 'tokenIn, tokenOut, amount and swapper (0x address) are required' });
   }
   try {
-    res.json(await getQuote(req.body));
+    const q = await getQuote(req.body);
+    res.json({ ...q, guarantee: issue(req.body, q) });
   } catch (e) {
     res.status(e.status && e.status < 500 ? 400 : 502).json({ error: e.message });
+  }
+});
+
+// free: refund if a swap of our exact calldata mined by expiryBlock filled below promisedMinOut
+app.post('/claim-refund', async (req, res) => {
+  try {
+    const r = await claimRefund(req.body ?? {});
+    res.status(r.refunded ? 200 : 422).json(r);
+  } catch (e) {
+    console.error('claim failed', e);
+    res.status(502).json({ refunded: false, reason: e.message });
   }
 });
 
