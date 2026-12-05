@@ -1,5 +1,9 @@
 import { Client, PrivateKey, TopicCreateTransaction, TopicMessageSubmitTransaction } from '@hiero-ledger/sdk';
 
+for (const k of ['HEDERA_ACCOUNT_ID', 'HEDERA_PRIVATE_KEY', 'UNISWAP_API_KEY']) {
+  if (!process.env[k]) throw new Error(`missing env var ${k}`);
+}
+
 const client = Client.forTestnet().setOperator(process.env.HEDERA_ACCOUNT_ID, PrivateKey.fromString(process.env.HEDERA_PRIVATE_KEY));
 
 let topicId = process.env.HCS_TOPIC_ID;
