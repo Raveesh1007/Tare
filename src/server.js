@@ -4,6 +4,7 @@ import { paymentMiddleware, x402ResourceServer } from '@x402/express';
 import { HTTPFacilitatorClient } from '@x402/core/server';
 import { ExactHederaScheme } from '@x402/hedera/exact/server';
 import { getQuote } from './uniswap.js';
+import { initLedger, record } from './ledger.js';
 import { Agent, setGlobalDispatcher } from 'undici';
 
 // some links take >10s to connect to the facilitator
@@ -18,8 +19,11 @@ const tinybars = (hbar) => String(Math.round(hbar * 1e8));
 const resourceServer = new x402ResourceServer(new HTTPFacilitatorClient({ url: FACILITATOR }))
   .register(NETWORK, new ExactHederaScheme());
 
-resourceServer.onAfterSettle(async ({ result }) => {
+resourceServer.onAfterSettle(async ({ result, requirements }) => {
   console.log('sale settled', result.transaction, result.payer);
+  // don't hold the buyer's response on the HCS write
+  record('sale', Number(result.amount ?? requirements.amount) / 1e8, result.transaction, { payer: result.payer })
+    .catch((e) => console.error('ledger write failed', result.transaction, e.message));
 });
 
 const app = express();
@@ -53,5 +57,6 @@ app.post('/quote', async (req, res) => {
   }
 });
 
+const topic = await initLedger();
 const port = process.env.PORT || 3000;
-app.listen(port, () => console.log(`tare on :${port}, payTo ${PAY_TO}`));
+app.listen(port, () => console.log(`tare on :${port}, payTo ${PAY_TO}, ledger ${topic}`));
