@@ -10,7 +10,11 @@ const signer = createClientHederaSigner(
   PrivateKey.fromString(process.env.BUYER_PRIVATE_KEY),
   { network: 'hedera:testnet' },
 );
-const pay = wrapFetchWithPayment(fetch, new x402Client().register('hedera:*', new ExactHederaScheme(signer)));
+const client = new x402Client()
+  .register('hedera:*', new ExactHederaScheme(signer))
+  // HBAR isn't a default x402 asset; allow it, capped at 1 HBAR per payment
+  .setSpendControls({ allowedAssets: [{ network: 'hedera:testnet', asset: '0.0.0', maxAmountPerPayment: '100000000' }] });
+const pay = wrapFetchWithPayment(fetch, client);
 
 const url = process.argv[2] || 'http://localhost:3000/quote';
 // 1 WETH -> USDC on mainnet
