@@ -12,6 +12,7 @@
   "type": "module",
   "dependencies": {
     "@hiero-ledger/sdk": "^2.90.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@x402/core": "^2.33.0",
     "@x402/express": "^2.33.0",
     "@x402/fetch": "^2.33.0",
@@ -19,6 +20,7 @@
     "dotenv": "^18.0.10",
     "express": "^4.22.3",
     "undici": "^7.30.5",
-    "viem": "^2.58.10"
+    "viem": "^2.58.10",
+    "zod": "^4.6.7"
   }
 }
