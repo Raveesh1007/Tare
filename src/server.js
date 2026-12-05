@@ -6,6 +6,7 @@ import { ExactHederaScheme } from '@x402/hedera/exact/server';
 import { getQuote } from './uniswap.js';
 import { initLedger, record } from './ledger.js';
 import { issue, claimRefund } from './guarantee.js';
+import { refreshCard, currentPrice, ENS_NAME } from './ens.js';
 import { Agent, setGlobalDispatcher } from 'undici';
 
 // some links take >10s to connect to the facilitator
@@ -14,7 +15,7 @@ setGlobalDispatcher(new Agent({ connect: { timeout: 30_000 } }));
 const NETWORK = 'hedera:testnet';
 const FACILITATOR = process.env.FACILITATOR_URL || 'https://api.testnet.blocky402.com';
 const PAY_TO = process.env.HEDERA_ACCOUNT_ID;
-const priceHbar = () => Number(process.env.PRICE_HBAR || 0.05);
+const priceHbar = currentPrice;
 const tinybars = (hbar) => String(Math.round(hbar * 1e8));
 
 const resourceServer = new x402ResourceServer(new HTTPFacilitatorClient({ url: FACILITATOR }))
@@ -27,13 +28,14 @@ resourceServer.onAfterSettle(async ({ result, requirements, transportContext }) 
   try { guarantee = JSON.parse(transportContext.responseBody.toString()).guarantee ?? null; } catch { /* no body */ }
   // don't hold the buyer's response on the HCS write
   record('sale', Number(result.amount ?? requirements.amount) / 1e8, result.transaction, { payer: result.payer, ...guarantee })
+    .then(refreshSoon)
     .catch((e) => console.error('ledger write failed', result.transaction, e.message));
 });
 
 const app = express();
 app.use(express.json());
 
-app.get('/', (_req, res) => res.json({ name: 'tare', network: NETWORK, payTo: PAY_TO, priceHbar: priceHbar() }));
+app.get('/', (_req, res) => res.json({ name: 'tare', ens: ENS_NAME, network: NETWORK, payTo: PAY_TO, priceHbar: priceHbar() }));
 
 app.use(paymentMiddleware({
   'POST /quote': {
@@ -66,6 +68,7 @@ app.post('/quote', async (req, res) => {
 app.post('/claim-refund', async (req, res) => {
   try {
     const r = await claimRefund(req.body ?? {});
+    if (r.refunded) refreshSoon();
     res.status(r.refunded ? 200 : 422).json(r);
   } catch (e) {
     console.error('claim failed', e);
@@ -73,7 +76,12 @@ app.post('/claim-refund', async (req, res) => {
   }
 });
 
+// the mirror node lags HCS by a few seconds
+const refreshSoon = () => setTimeout(refreshCard, 15_000);
+
 const topic = await initLedger();
+refreshCard();
+setInterval(refreshCard, 10 * 60_000);
 const port = process.env.PORT || 3000;
 app.listen(port, () => console.log(`tare on :${port}, payTo ${PAY_TO}, ledger ${topic}`));
 
