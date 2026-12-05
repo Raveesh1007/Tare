@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tare · live ledger</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --ink: #16181d; --muted: #6b6f78; --line: #e3e1da;
+    --pos: #1f7a4d; --neg: #b3261e; --accent: #3a4fd6; --chip: #eeece6;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101114; --panel: #17191d; --ink: #e9e9ec; --muted: #8b8f98; --line: #26292f;
+      --pos: #4cc38a; --neg: #f2786d; --accent: #8c9bff; --chip: #20232a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 16px 64px; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .mono { font-family: var(--mono); font-size: 13px; }
+  .muted { color: var(--muted); }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+  h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+  h1 span { font-family: var(--mono); font-size: 15px; font-weight: 500; color: var(--muted); margin-left: 8px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 36px 0 12px; font-weight: 600; }
+  .lede { margin: 0 0 8px; color: var(--muted); max-width: 68ch; }
+  .live { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pos); box-shadow: 0 0 0 0 var(--pos); animation: pulse 2s infinite; }
+  .dot.err { background: var(--neg); animation: none; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pos) 60%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .tile { background: var(--panel); padding: 16px; }
+  .tile .k { font-size: 12px; color: var(--muted); }
+  .tile .v { font-family: var(--mono); font-size: 20px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .tile .s { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .pos { color: var(--pos); } .neg { color: var(--neg); }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; font-weight: 600; color: var(--muted); background: var(--panel); }
+  tr:last-child td { border-bottom: 0; }
+  td.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .scroll { overflow-x: auto; }
+  .kv td:first-child { color: var(--muted); white-space: nowrap; width: 1%; }
+  .kv td:last-child { word-break: break-all; }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 99px; background: var(--chip); font-size: 12px; font-weight: 600; }
+  .chip.sale { color: var(--pos); } .chip.refund { color: var(--neg); } .chip.cost { color: var(--accent); }
+  .ext { font-size: 11px; margin-left: 4px; }
+  footer { margin-top: 40px; font-size: 13px; color: var(--muted); }
+  code { font-family: var(--mono); font-size: 12.5px; background: var(--chip); padding: 1px 5px; border-radius: 4px; }
+  .empty { padding: 20px 14px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>tare <span id="ens-name">tareagent.eth</span></h1>
+    <div class="live"><span class="dot" id="dot"></span><span id="status">reading chain…</span></div>
+  </header>
+  <p class="lede">An agent that sells Uniswap pre-trade quotes over x402 on Hedera, commits each quote's terms on HCS, and refunds automatically when a fill misses its promise. Everything below is read live in your browser from Sepolia ENS and the Hedera mirror node — nothing is served from our database.</p>
+
+  <h2>Profit &amp; loss · from HCS topic <a id="topic-link" class="mono" target="_blank" rel="noopener"></a></h2>
+  <div class="tiles">
+    <div class="tile"><div class="k">Price per quote</div><div class="v" id="t-price">–</div><div class="s">ENS <code>x402.price</code></div></div>
+    <div class="tile"><div class="k">Sales</div><div class="v" id="t-sales">–</div><div class="s" id="t-sales-s"></div></div>
+    <div class="tile"><div class="k">Revenue</div><div class="v" id="t-rev">–</div><div class="s" id="t-rev-s"></div></div>
+    <div class="tile"><div class="k">Costs</div><div class="v" id="t-cost">–</div><div class="s">paid to other services</div></div>
+    <div class="tile"><div class="k">Refunds</div><div class="v" id="t-ref">–</div><div class="s" id="t-ref-s"></div></div>
+    <div class="tile"><div class="k">Net</div><div class="v" id="t-net">–</div><div class="s" id="t-margin"></div></div>
+    <div class="tile"><div class="k">Guarantees kept</div><div class="v" id="t-kept">–</div><div class="s">ENS <code>guarantee.kept</code></div></div>
+  </div>
+
+  <div class="grid2">
+    <section>
+      <h2>ENS price card · Sepolia, ENSv2</h2>
+      <div class="panel"><table class="kv mono" id="ens"><tr><td class="empty" colspan="2">resolving…</td></tr></table></div>
+    </section>
+    <section>
+      <h2>Identity &amp; payment</h2>
+      <div class="panel"><table class="kv mono" id="ids"></table></div>
+      <h2>Live 402 challenge</h2>
+      <div class="panel"><table class="kv mono" id="challenge"><tr><td class="empty" colspan="2">asking /quote…</td></tr></table></div>
+    </section>
+  </div>
+
+  <h2>Ledger · every sale, cost and refund, newest first</h2>
+  <div class="panel scroll">
+    <table>
+      <thead><tr><th>#</th><th>Type</th><th class="num">HBAR</th><th>Counterparty</th><th>Payment tx</th><th>Quote commitment</th><th>When</th></tr></thead>
+      <tbody id="ledger"><tr><td class="empty" colspan="7">reading mirror node…</td></tr></tbody>
+    </table>
+  </div>
+
+  <footer>
+    Buy a quote: <code>POST /quote</code> over x402 (HBAR on <code>hedera:testnet</code>). Claim a refund: <code>POST /claim-refund</code>. Machine-readable info: <a href="/info">/info</a>.
+    Refreshes every 30 s.
+  </footer>
+</main>
+
+<script type="module">
+import { createPublicClient, http } from 'https://cdn.jsdelivr.net/npm/viem@2.58.10/+esm';
+import { sepolia } from 'https://cdn.jsdelivr.net/npm/viem@2.58.10/chains/+esm';
+
+const ENS_NAME = 'tareagent.eth';
+const TEST_BUYER = '0.0.11745388'; // our own test buyer: not outside revenue
+const REGISTRY_7930 = '0x00010000020128148004a818bfb912233c491871b3d84c89a494bd9e';
+const KEYS = ['x402.price', 'x402.network', 'x402.payTo', 'hcs.ledger', 'guarantee.kept', 'url', 'agent-endpoint[mcp]', `agent-registration[${REGISTRY_7930}][348]`];
+const MIRROR = 'https://testnet.mirrornode.hedera.com';
+const HS = 'https://hashscan.io/testnet';
+
+const ens = createPublicClient({ chain: sepolia, transport: http('https://ethereum-sepolia-rpc.publicnode.com') });
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const hbar = (n) => `${+(+n).toFixed(4)} ℏ`;
+const short = (s, a = 6, b = 4) => (s && s.length > a + b + 1 ? `${s.slice(0, a)}…${s.slice(-b)}` : s);
+const txLink = (tx) => tx ? `<a href="${HS}/transaction/${esc(tx.replace('@', '-').replace(/\.(\d+)$/, '-$1'))}" target="_blank" rel="noopener">${esc(short(tx, 12, 6))}</a>` : '';
+const acct = (a) => a ? `<a href="${HS}/account/${esc(a)}" target="_blank" rel="noopener">${esc(a)}</a>${a === TEST_BUYER ? ' <span class="muted">(test buyer)</span>' : ''}` : '';
+const ago = (iso) => { const s = (Date.now() - Date.parse(iso)) / 1000; return s < 90 ? `${s | 0}s ago` : s < 5400 ? `${(s / 60) | 0}m ago` : s < 129600 ? `${(s / 3600) | 0}h ago` : `${(s / 86400) | 0}d ago`; };
+
+async function readEns() {
+  const vals = await Promise.all(KEYS.map((key) => ens.getEnsText({ name: ENS_NAME, key, universalResolverAddress: '0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe' }).catch(() => null)));
+  return Object.fromEntries(KEYS.map((k, i) => [k, vals[i]]));
+}
+
+async function readLedger(topic) {
+  const out = [];
+  for (let url = `/api/v1/topics/${topic}/messages?limit=100&order=asc`; url;) {
+    const page = await (await fetch(MIRROR + url)).json();
+    for (const m of page.messages ?? []) {
+      try { out.push({ ...JSON.parse(atob(m.message)), seq: m.sequence_number, ts: m.consensus_timestamp }); } catch { /* not ours */ }
+    }
+    url = page.links?.next;
+  }
+  return out;
+}
+
+async function readChallenge() {
+  const r = await fetch('/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  const h = r.headers.get('payment-required');
+  return { status: r.status, req: h ? JSON.parse(atob(h)).accepts?.[0] : null };
+}
+
+function renderEns(rec) {
+  $('ens').innerHTML = KEYS.map((k) => {
+    let v = rec[k];
+    if (v && /^https?:\/\//.test(v)) v = `<a href="${esc(v)}" target="_blank" rel="noopener">${esc(v)}</a>`;
+    else v = v == null ? '<span class="neg">unset</span>' : esc(v);
+    const label = k.startsWith('agent-registration') ? 'agent-registration[…][348]' : k;
+    return `<tr><td title="${esc(k)}">${esc(label)}</td><td>${v}</td></tr>`;
+  }).join('') + `<tr><td>resolve it</td><td><a href="https://sepolia.app.ens.domains/${ENS_NAME}" target="_blank" rel="noopener">sepolia.app.ens.domains ↗</a></td></tr>`;
+}
+
+function renderIds(rec) {
+  const rows = [
+    ['payTo', acct(rec['x402.payTo'])],
+    ['network', esc(rec['x402.network'])],
+    ['HCS ledger', rec['hcs.ledger'] ? `<a href="${HS}/topic/${esc(rec['hcs.ledger'])}" target="_blank" rel="noopener">${esc(rec['hcs.ledger'])}</a>` : ''],
+    ['ERC-8004', `agent <b>348</b> · <a href="${HS}/contract/0x8004A818BFB912233c491871b3d84c89A494BD9e" target="_blank" rel="noopener">Identity Registry ↗</a>`],
+    ['ENS', `<a href="https://sepolia.app.ens.domains/${ENS_NAME}" target="_blank" rel="noopener">${ENS_NAME}</a>`],
+  ];
+  $('ids').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+}
+
+function renderChallenge(c, rec) {
+  if (!c.req) { $('challenge').innerHTML = `<tr><td class="empty" colspan="2">HTTP ${c.status}, no x402 challenge</td></tr>`; return; }
+  const amt = Number(c.req.amount) / 1e8;
+  const matches = Math.abs(amt - Number(rec['x402.price'])) / amt <= 0.1;
+  $('challenge').innerHTML = [
+    ['status', `<span class="neg">${c.status} Payment Required</span>`],
+    ['amount', `${hbar(amt)} <span class="muted">(${esc(c.req.amount)} tinybar)</span> ${matches ? '<span class="pos">· matches ENS</span>' : '<span class="neg">· ENS differs</span>'}`],
+    ['asset', esc(c.req.asset === '0.0.0' ? 'HBAR (0.0.0)' : c.req.asset)],
+    ['payTo', acct(c.req.payTo)],
+    ['scheme', `${esc(c.req.scheme)} · ${esc(c.req.network)}`],
+  ].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+}
+
+function renderLedger(msgs, rec) {
+  const sales = msgs.filter((m) => m.t === 'sale'), costs = msgs.filter((m) => m.t === 'cost'), refunds = msgs.filter((m) => m.t === 'refund');
+  const sum = (a) => a.reduce((s, m) => s + (+m.hbar || 0), 0);
+  const rev = sum(sales), cost = sum(costs), ref = sum(refunds), net = rev - cost - ref;
+  const outside = sales.filter((m) => m.payer && m.payer !== TEST_BUYER);
+  const made = sales.filter((m) => m.commitmentHash).length;
+  $('t-price').textContent = rec['x402.price'] ? hbar(+rec['x402.price']) : '–';
+  $('t-sales').textContent = sales.length;
+  $('t-sales-s').textContent = `${outside.length} from outside buyers`;
+  $('t-rev').textContent = hbar(rev);
+  $('t-rev-s').textContent = `${hbar(sum(outside))} outside`;
+  $('t-cost').textContent = hbar(cost);
+  $('t-ref').textContent = hbar(ref);
+  $('t-ref-s').textContent = `${refunds.length} paid`;
+  $('t-net').textContent = hbar(net);
+  $('t-net').className = `v ${net >= 0 ? 'pos' : 'neg'}`;
+  $('t-margin').textContent = rev ? `${((net / rev) * 100).toFixed(1)}% margin` : 'no revenue yet';
+  $('t-kept').textContent = rec['guarantee.kept'] ?? `${made - refunds.length}/${made}`;
+
+  if (!msgs.length) { $('ledger').innerHTML = '<tr><td class="empty" colspan="7">no entries yet</td></tr>'; return; }
+  $('ledger').innerHTML = msgs.slice().reverse().map((m) => {
+    const who = m.t === 'sale' ? acct(m.payer) : m.t === 'refund' ? `→ ${acct(m.to)}` : esc(m.to ?? m.service ?? '');
+    const commit = m.commitmentHash
+      ? `<span title="${esc(m.commitmentHash)}">${esc(short(m.commitmentHash))}</span> <span class="muted">min ${esc(m.promisedMinOut)} by blk ${esc(m.expiryBlock)}</span>`
+      : m.t === 'refund' ? `<span class="muted">swap</span> ${esc(short(m.swapTxHash))}` : '<span class="muted">–</span>';
+    return `<tr>
+      <td class="mono"><a href="${HS}/transaction/${esc(m.ts)}" target="_blank" rel="noopener" title="HCS message">${m.seq}</a></td>
+      <td><span class="chip ${esc(m.t)}">${esc(m.t)}</span></td>
+      <td class="num ${m.t === 'sale' ? 'pos' : 'neg'}">${m.t === 'sale' ? '+' : '−'}${(+m.hbar).toFixed(4)}</td>
+      <td class="mono">${who}</td>
+      <td class="mono">${txLink(m.tx)}</td>
+      <td class="mono">${commit}</td>
+      <td class="muted" title="${esc(m.at)}">${m.at ? ago(m.at) : ''}</td>
+    </tr>`;
+  }).join('');
+}
+
+async function tick() {
+  try {
+    const [rec, challenge] = await Promise.all([readEns(), readChallenge().catch(() => ({ status: 'error' }))]);
+    const topic = rec['hcs.ledger'];
+    if (!topic) throw new Error('hcs.ledger not set on ENS');
+    $('topic-link').textContent = topic;
+    $('topic-link').href = `${HS}/topic/${topic}`;
+    const msgs = await readLedger(topic); // the topic itself comes from ENS: no hard-coded ledger
+    renderEns(rec); renderIds(rec); renderChallenge(challenge, rec); renderLedger(msgs, rec);
+    $('dot').className = 'dot';
+    $('status').textContent = `live · updated ${new Date().toLocaleTimeString()}`;
+  } catch (e) {
+    $('dot').className = 'dot err';
+    $('status').textContent = `read failed: ${e.message}`;
+  }
+}
+tick();
+setInterval(tick, 30_000);
+</script>
+</body>
+</html>
