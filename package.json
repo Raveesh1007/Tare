@@ -1,0 +1,23 @@
+{
+  "name": "tare",
+  "version": "1.0.0",
+  "scripts": {
+    "start": "node src/server.js",
+    "buy": "node scripts/buy.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "type": "module",
+  "dependencies": {
+    "@hiero-ledger/sdk": "^2.90.1",
+    "@x402/core": "^2.33.0",
+    "@x402/express": "^2.33.0",
+    "@x402/fetch": "^2.33.0",
+    "@x402/hedera": "^2.33.0",
+    "dotenv": "^18.0.10",
+    "express": "^4.22.3",
+    "undici": "^7.30.5"
+  }
+}
