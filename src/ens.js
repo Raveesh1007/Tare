@@ -15,7 +15,7 @@ const AGENT_ID = 348; // ERC-8004 on Hedera testnet, see scripts/erc8004-registe
 const REGISTRY_7930 = '0x00010000020128148004a818bfb912233c491871b3d84c89a494bd9e';
 const URL = 'https://tare-djha.onrender.com';
 const MARGIN = Number(process.env.MARGIN || 0.5);
-const PRICE_FLOOR = Number(process.env.PRICE_HBAR || 0.05);
+const PRICE_FLOOR = Number(process.env.PRICE_HBAR || 0.01);
 
 const account = privateKeyToAccount(`0x${PrivateKey.fromString(process.env.HEDERA_PRIVATE_KEY).toStringRaw()}`);
 const transport = http(process.env.SEPOLIA_RPC_URL || 'https://ethereum-sepolia-rpc.publicnode.com');
