@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tare · Live ledger</title>
+<meta name="description" content="Tare's live profit and loss, ENS price card and every sale, cost and refund, read straight from Sepolia ENS and the Hedera mirror node.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='3' y='15' width='18' height='3' rx='1.5' fill='%23ededed'/%3E%3Ccircle cx='12' cy='9' r='5' fill='%23f26b1d'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }</script>
+<style>
+  .page-head { padding: 150px 0 90px; }
+  .page-head h1 { font-size: clamp(44px, 7vw, 88px); letter-spacing: -.05em; margin: 22px 0 18px; }
+  .page-head .lede { margin: 0; }
+  .page-head .top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  h2.lbl { font: 500 12.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 56px 0 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  h2.lbl a { color: var(--accent-2); text-transform: none; letter-spacing: 0; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+  @media (max-width: 860px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+  .grid2 h2.lbl { margin-top: 56px; }
+  main { padding-bottom: 96px; }
+  .note { margin-top: 28px; font-size: 14px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<nav class="nav" aria-label="Main">
+  <a class="brand" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="15" width="18" height="3" rx="1.5" fill="#ededed"/><circle cx="12" cy="9" r="5" fill="#f26b1d"/></svg>tare</a>
+  <a class="hide-sm" href="/#how">How it works</a>
+  <a class="hide-sm" href="/#guarantee">Guarantee</a>
+  <a href="/#agents">Agents</a>
+  <a href="/ledger" aria-current="page">Ledger</a>
+</nav>
+
+<header class="page-head glow-host" id="head">
+  <div class="wrap">
+    <div class="top">
+      <span class="badge"><span class="dot" id="dot"></span><span id="status">reading chain…</span></span>
+    </div>
+    <h1>Live ledger</h1>
+    <p class="lede">Every sale, cost and refund Tare has made, with its price card and identity. All of it is read in your browser from Sepolia ENS and the Hedera mirror node. Nothing here comes from our database.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <h2 class="lbl">Profit &amp; loss · HCS topic <a id="topic-link" target="_blank" rel="noopener"></a></h2>
+  <div class="tiles">
+    <div class="tile"><div class="k">Price per quote</div><div class="v" id="t-price">–</div><div class="s">ENS <code>x402.price</code></div></div>
+    <div class="tile"><div class="k">Sales</div><div class="v" id="t-sales">–</div><div class="s" id="t-sales-s">&nbsp;</div></div>
+    <div class="tile"><div class="k">Revenue</div><div class="v" id="t-rev">–</div><div class="s" id="t-rev-s">&nbsp;</div></div>
+    <div class="tile"><div class="k">Costs</div><div class="v" id="t-cost">–</div><div class="s">paid to other services</div></div>
+    <div class="tile"><div class="k">Refunds</div><div class="v" id="t-ref">–</div><div class="s" id="t-ref-s">&nbsp;</div></div>
+    <div class="tile"><div class="k">Net</div><div class="v" id="t-net">–</div><div class="s" id="t-margin">&nbsp;</div></div>
+    <div class="tile"><div class="k">Guarantees kept</div><div class="v" id="t-kept">–</div><div class="s">ENS <code>guarantee.kept</code></div></div>
+  </div>
+
+  <div class="grid2">
+    <section>
+      <h2 class="lbl">ENS price card · Sepolia, ENSv2</h2>
+      <div class="panel"><table class="kv" id="ens"><tr><td class="empty" colspan="2">resolving…</td></tr></table></div>
+    </section>
+    <section>
+      <h2 class="lbl">Identity &amp; payment</h2>
+      <div class="panel"><table class="kv" id="ids"><tr><td class="empty" colspan="2">resolving…</td></tr></table></div>
+      <h2 class="lbl">Live 402 challenge</h2>
+      <div class="panel"><table class="kv" id="challenge"><tr><td class="empty" colspan="2">asking /quote…</td></tr></table></div>
+    </section>
+  </div>
+
+  <h2 class="lbl">Ledger · newest first</h2>
+  <div class="panel scroll">
+    <table>
+      <thead><tr><th>#</th><th>Type</th><th class="num">HBAR</th><th>Counterparty</th><th>Payment tx</th><th>Quote commitment</th><th>When</th></tr></thead>
+      <tbody id="ledger"><tr><td class="empty" colspan="7">reading mirror node…</td></tr></tbody>
+    </table>
+  </div>
+
+  <p class="note">Buy a quote with <code>POST /quote</code> over x402 (HBAR on <code>hedera:testnet</code>). Claim a refund with <code>POST /claim-refund</code>. Machine-readable info is at <a class="link" href="/info">/info</a>. This page refreshes every 30 seconds.</p>
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <span>tare · built for ETHGlobal Agentic Markets</span>
+    <nav aria-label="Footer">
+      <a href="/">Home</a>
+      <a href="https://github.com/Raveesh1007/Tare" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://sepolia.app.ens.domains/tareagent.eth" target="_blank" rel="noopener">tareagent.eth</a>
+      <a href="/info">/info</a>
+    </nav>
+  </div>
+</footer>
+
+<script type="module">
+import { mountGlow } from '/glow.js';
+import { $, esc, hbar, short, ext, txLink, acct, ago, loadLive, readChallenge, KEYS, ENS_NAME, AGENT_ID, HS } from '/live.js';
+
+mountGlow($('head'), { rise: 0.55, intensity: 0.8 });
+
+const rows = (pairs) => pairs.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+
+function renderEns(rec) {
+  $('ens').innerHTML = KEYS.map((k) => {
+    let v = rec[k];
+    if (v && /^https?:\/\//.test(v)) v = ext(v, esc(v));
+    else v = v == null ? '<span class="neg">unset</span>' : esc(v);
+    const label = k.startsWith('agent-registration') ? `agent-registration[…][${AGENT_ID}]` : k;
+    return `<tr><td title="${esc(k)}">${esc(label)}</td><td>${v}</td></tr>`;
+  }).join('') + `<tr><td>resolve it</td><td>${ext(`https://sepolia.app.ens.domains/${ENS_NAME}`, 'sepolia.app.ens.domains ↗')}</td></tr>`;
+}
+
+function renderIds(rec) {
+  $('ids').innerHTML = rows([
+    ['payTo', acct(rec['x402.payTo'])],
+    ['network', esc(rec['x402.network'])],
+    ['HCS ledger', rec['hcs.ledger'] ? ext(`${HS}/topic/${rec['hcs.ledger']}`, esc(rec['hcs.ledger'])) : ''],
+    ['ERC-8004', `agent <b>${AGENT_ID}</b> · ${ext(`${HS}/contract/0x8004A818BFB912233c491871b3d84c89A494BD9e`, 'Identity Registry ↗')}`],
+    ['ENS', ext(`https://sepolia.app.ens.domains/${ENS_NAME}`, ENS_NAME)],
+  ]);
+}
+
+function renderChallenge(c, rec) {
+  if (!c.req) { $('challenge').innerHTML = `<tr><td class="empty" colspan="2">HTTP ${esc(c.status)}, no x402 challenge</td></tr>`; return; }
+  const amt = Number(c.req.amount) / 1e8;
+  const matches = Math.abs(amt - Number(rec['x402.price'])) / amt <= 0.1;
+  $('challenge').innerHTML = rows([
+    ['status', `<span class="neg">${c.status} Payment Required</span>`],
+    ['amount', `${hbar(amt)} <span class="muted">(${esc(c.req.amount)} tinybar)</span> ${matches ? '<span class="pos">· matches ENS</span>' : '<span class="neg">· ENS differs</span>'}`],
+    ['asset', esc(c.req.asset === '0.0.0' ? 'HBAR (0.0.0)' : c.req.asset)],
+    ['payTo', acct(c.req.payTo)],
+    ['scheme', `${esc(c.req.scheme)} · ${esc(c.req.network)}`],
+  ]);
+}
+
+function renderLedger(msgs, s) {
+  $('t-price').textContent = s.price != null ? hbar(s.price) : '–';
+  $('t-sales').textContent = s.sales.length;
+  $('t-sales-s').textContent = `${s.outside.length} from outside buyers`;
+  $('t-rev').textContent = hbar(s.rev);
+  $('t-rev-s').textContent = `${hbar(s.outsideRev)} from outside`;
+  $('t-cost').textContent = hbar(s.cost);
+  $('t-ref').textContent = hbar(s.ref);
+  $('t-ref-s').textContent = `${s.refunds.length} paid`;
+  $('t-net').textContent = hbar(s.net);
+  $('t-net').className = `v ${s.net >= 0 ? 'pos' : 'neg'}`;
+  $('t-margin').textContent = s.margin == null ? 'no revenue yet' : `${s.margin.toFixed(1)}% margin`;
+  $('t-kept').textContent = s.kept;
+
+  if (!msgs.length) { $('ledger').innerHTML = '<tr><td class="empty" colspan="7">no entries yet</td></tr>'; return; }
+  $('ledger').innerHTML = msgs.slice().reverse().map((m) => {
+    const who = m.t === 'sale' ? acct(m.payer) : m.t === 'refund' ? `→ ${acct(m.to)}` : esc(m.to ?? m.service ?? '');
+    const commit = m.commitmentHash
+      ? `<span title="${esc(m.commitmentHash)}">${esc(short(m.commitmentHash))}</span> <span class="muted">min ${esc(m.promisedMinOut)} by blk ${esc(m.expiryBlock)}</span>`
+      : m.t === 'refund' ? `<span class="muted">swap</span> ${esc(short(m.swapTxHash))}` : '<span class="muted">–</span>';
+    return `<tr>
+      <td class="mono">${ext(`${HS}/transaction/${m.ts}`, m.seq)}</td>
+      <td><span class="chip ${esc(m.t)}">${esc(m.t)}</span></td>
+      <td class="num ${m.t === 'sale' ? 'pos' : 'neg'}">${m.t === 'sale' ? '+' : '−'}${(+m.hbar).toFixed(4)}</td>
+      <td class="mono">${who}</td>
+      <td class="mono">${txLink(m.tx)}</td>
+      <td class="mono">${commit}</td>
+      <td class="muted" title="${esc(m.at)}">${m.at ? ago(m.at) : ''}</td>
+    </tr>`;
+  }).join('');
+}
+
+async function tick() {
+  try {
+    const [{ rec, topic, msgs, s }, challenge] = await Promise.all([loadLive(), readChallenge().catch(() => ({ status: 'error' }))]);
+    $('topic-link').textContent = topic;
+    $('topic-link').href = `${HS}/topic/${topic}`;
+    renderEns(rec); renderIds(rec); renderChallenge(challenge, rec); renderLedger(msgs, s);
+    $('dot').className = 'dot';
+    $('status').textContent = `live · updated ${new Date().toLocaleTimeString()}`;
+  } catch (e) {
+    $('dot').className = 'dot err';
+    $('status').textContent = `read failed: ${e.message}`;
+  }
+}
+tick();
+setInterval(tick, 30_000);
+</script>
+</body>
+</html>

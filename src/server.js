@@ -35,7 +35,7 @@ resourceServer.onAfterSettle(async ({ result, requirements, transportContext }) 
 const app = express();
 app.use(express.json());
 
-app.use(express.static('public'));
+app.use(express.static('public', { extensions: ['html'] })); // /ledger -> ledger.html
 app.get('/info', (_req, res) => res.json({ name: 'tare', ens: ENS_NAME, network: NETWORK, payTo: PAY_TO, priceHbar: priceHbar() }));
 
 app.use(paymentMiddleware({
