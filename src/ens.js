@@ -38,7 +38,8 @@ export function card(msgs) {
     price: Number(p.toFixed(4)),
     records: {
       url: URL,
-      'agent-endpoint[mcp]': `${URL}/mcp`,
+      // the MCP server is local (stdio, holds the buyer's key): point agents at its source
+      'agent-endpoint[mcp]': 'https://github.com/Raveesh1007/Tare/blob/main/scripts/mcp-buyer.js',
       'x402.network': 'hedera:testnet',
       'x402.payTo': process.env.HEDERA_ACCOUNT_ID,
       'hcs.ledger': process.env.HCS_TOPIC_ID,
