@@ -16,6 +16,7 @@ const REGISTRY_7930 = '0x00010000020128148004a818bfb912233c491871b3d84c89a494bd9
 const URL = 'https://tare-djha.onrender.com';
 const MARGIN = Number(process.env.MARGIN || 0.5);
 const PRICE_FLOOR = Number(process.env.PRICE_HBAR || 0.01);
+export const pricing = { margin: MARGIN, floor: PRICE_FLOOR }; // served at /info so the dashboard shows the live formula
 
 const account = privateKeyToAccount(`0x${PrivateKey.fromString(process.env.HEDERA_PRIVATE_KEY).toStringRaw()}`);
 const transport = http(process.env.SEPOLIA_RPC_URL || 'https://ethereum-sepolia-rpc.publicnode.com');

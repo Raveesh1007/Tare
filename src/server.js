@@ -6,7 +6,7 @@ import { ExactHederaScheme } from '@x402/hedera/exact/server';
 import { getQuote } from './uniswap.js';
 import { initLedger, record } from './ledger.js';
 import { issue, claimRefund } from './guarantee.js';
-import { refreshCard, currentPrice, ENS_NAME } from './ens.js';
+import { refreshCard, currentPrice, ENS_NAME, pricing } from './ens.js';
 import { Agent, setGlobalDispatcher } from 'undici';
 
 // some links take >10s to connect to the facilitator
@@ -36,7 +36,7 @@ const app = express();
 app.use(express.json());
 
 app.use(express.static('public', { extensions: ['html'] })); // /ledger -> ledger.html
-app.get('/info', (_req, res) => res.json({ name: 'tare', ens: ENS_NAME, network: NETWORK, payTo: PAY_TO, priceHbar: priceHbar() }));
+app.get('/info', (_req, res) => res.json({ name: 'tare', ens: ENS_NAME, network: NETWORK, payTo: PAY_TO, priceHbar: priceHbar(), pricing }));
 
 app.use(paymentMiddleware({
   'POST /quote': {
