@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import { paymentMiddleware, x402ResourceServer } from '@x402/express';
 import { HTTPFacilitatorClient } from '@x402/core/server';
+import { declareDiscoveryExtension } from '@x402/extensions/bazaar';
 import { ExactHederaScheme } from '@x402/hedera/exact/server';
 import { getQuote } from './uniswap.js';
 import { initLedger, record } from './ledger.js';
@@ -51,8 +52,36 @@ app.use(paymentMiddleware({
       price: () => ({ asset: '0.0.0', amount: tinybars(priceHbar()) }),
       maxTimeoutSeconds: 180,
     }],
-    description: 'Uniswap pre-trade quote: price impact, min output, swap calldata',
+    // bazaar metadata: the facilitator lists the route in its public discovery catalog after a settled sale
+    resource: 'https://tare-djha.onrender.com/quote',
+    description: 'Uniswap pre-trade quote with a refund guarantee: expected output, price impact, ready-to-sign swap calldata and an ETH market snapshot. Terms are committed to Hedera HCS; a fill below the promise within 30 blocks is refunded in HBAR via POST /claim-refund.',
     mimeType: 'application/json',
+    serviceName: 'tareagent.eth',
+    tags: ['uniswap', 'swap-quote', 'defi', 'refund-guarantee', 'ens', 'hcs'],
+    extensions: declareDiscoveryExtension({
+      method: 'POST',
+      bodyType: 'json',
+      input: { chainId: 1, tokenIn: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2', tokenOut: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', amount: '10000000000000000', swapper: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045' },
+      inputSchema: {
+        properties: {
+          chainId: { type: 'number', enum: [1, 11155111], description: '1 = Ethereum mainnet, 11155111 = Sepolia (guarantees cover both)' },
+          tokenIn: { type: 'string', description: 'ERC-20 address you sell, or 0x000...000 for ETH' },
+          tokenOut: { type: 'string', description: 'ERC-20 address you buy' },
+          amount: { type: 'string', description: 'amount of tokenIn in base units' },
+          swapper: { type: 'string', description: '0x address that will send the swap' },
+          slippage: { type: 'number', description: 'calldata slippage tolerance in percent, default 0.5' },
+        },
+        required: ['tokenIn', 'tokenOut', 'amount', 'swapper'],
+      },
+      output: {
+        example: {
+          amountOut: '13916274', priceImpactBps: 1, route: '[v3] 100% = [0.01%] 0x...',
+          tx: { to: '0x66a9893cC07D91D95644AEDD05D03f95e1dBA8Af', data: '0x3593564c...', value: '0x0' },
+          market: { pair: 'ETH-USD', price: 1390.6, change1hPct: -0.19, volatility1hAnnualised: 0.97, source: 'oracle7.lien.eth' },
+          guarantee: { quoteId: '0x...', promisedMinOut: '13902357', expiryBlock: '26568859', commitmentHash: '0x...' },
+        },
+      },
+    }),
   },
 }, resourceServer));
 
