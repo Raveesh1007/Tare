@@ -57,6 +57,15 @@
     <div class="tile"><div class="k">Guarantees kept</div><div class="v" id="t-kept">–</div><div class="s">ENS <code>guarantee.kept</code></div></div>
   </div>
 
+  <h2 class="lbl">Pricing · set by the books, not by tiers</h2>
+  <div class="grid2">
+    <div class="panel"><table class="kv" id="pricing"><tr><td class="empty" colspan="2">reading ledger…</td></tr></table></div>
+    <div class="panel" style="padding:18px 20px">
+      <p class="muted" style="margin:0 0 12px;font-size:14px"><code>price = max(floor, average cost per sale × (1 + margin))</code>. Tare replays its own HCS ledger, then rewrites its ENS price when the result moves more than 10%.</p>
+      <svg id="curve" viewBox="0 0 560 150" width="100%" role="img" aria-label="Price after each ledger entry"></svg>
+    </div>
+  </div>
+
   <div class="grid2">
     <section>
       <h2 class="lbl">ENS price card · Sepolia, ENSv2</h2>
@@ -95,6 +104,7 @@
 
 <script type="module">
 import { mountGlow } from '/glow.js';
+import { renderPricing } from '/pricing.js';
 import { $, esc, hbar, short, ext, txLink, acct, ago, loadLive, readChallenge, KEYS, ENS_NAME, AGENT_ID, HS } from '/live.js';
 
 mountGlow($('head'), { rise: 0.55, intensity: 0.8 });
@@ -168,7 +178,8 @@ function renderLedger(msgs, s) {
 
 async function tick() {
   try {
-    const [{ rec, topic, msgs, s }, challenge] = await Promise.all([loadLive(), readChallenge().catch(() => ({ status: 'error' }))]);
+    const [{ rec, topic, msgs, s }, challenge, info] = await Promise.all([loadLive(), readChallenge().catch(() => ({ status: 'error' })), fetch('/info').then((r) => r.json())]);
+    if (info.pricing) renderPricing(msgs, s, info.pricing);
     $('topic-link').textContent = topic;
     $('topic-link').href = `${HS}/topic/${topic}`;
     renderEns(rec); renderIds(rec); renderChallenge(challenge, rec); renderLedger(msgs, s);

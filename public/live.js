@@ -69,3 +69,15 @@ export async function loadLive() {
   const msgs = await readLedger(topic);
   return { rec, topic, msgs, s: stats(msgs, rec) };
 }
+
+// replay the ledger to show how the price moves: same formula as src/ens.js, price after every sale or cost
+export function priceCurve(msgs, { margin, floor }) {
+  let sales = 0, cost = 0;
+  const pts = [];
+  for (const m of msgs) {
+    if (m.t === 'sale') sales++; else if (m.t === 'cost') cost += +m.hbar || 0; else continue;
+    const costPrice = sales ? (cost / sales) * (1 + margin) : 0;
+    pts.push({ seq: m.seq, kind: m.t, costPrice, price: Math.max(floor, costPrice) });
+  }
+  return pts;
+}
