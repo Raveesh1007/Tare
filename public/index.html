@@ -3,234 +3,404 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>tare · live ledger</title>
+<title>Tare · Swap quotes with a refund guarantee</title>
+<meta name="description" content="Tare sells Uniswap pre-trade quotes to AI agents over x402 on Hedera. Each quote's terms are committed to HCS, and a fill that misses the promise is refunded automatically.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='3' y='15' width='18' height='3' rx='1.5' fill='%23ededed'/%3E%3Ccircle cx='12' cy='9' r='5' fill='%23f26b1d'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }</script>
 <style>
-  :root {
-    --bg: #f6f5f1; --panel: #ffffff; --ink: #16181d; --muted: #6b6f78; --line: #e3e1da;
-    --pos: #1f7a4d; --neg: #b3261e; --accent: #3a4fd6; --chip: #eeece6;
-    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  /* ---------- hero ---------- */
+  .hero { min-height: 100svh; display: flex; flex-direction: column; }
+  .hero .center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 140px 16px 40px; }
+  .hero h1 { font-size: clamp(44px, 8.2vw, 112px); letter-spacing: -.055em; line-height: .96; margin: 28px 0 26px; font-weight: 500; }
+  .hero h1 span { display: block; }
+  .hero .lede { margin: 0 auto 40px; text-align: center; max-width: 54ch; }
+  .hero .ctas { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+  .built { padding: 0 16px 44px; text-align: center; }
+  .built p { font: 500 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: rgba(255, 230, 210, .55); margin: 0 0 18px; }
+  .built ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 52px; }
+  .built li { font-size: 24px; font-weight: 600; letter-spacing: -.03em; color: rgba(255, 236, 220, .7); }
+  .built li:nth-child(2) { font-weight: 500; letter-spacing: .02em; }
+  .built li:nth-child(3) { font-family: var(--mono); font-weight: 500; font-size: 21px; }
+  .built li:nth-child(5) { font-weight: 400; }
+  @media (max-width: 640px) { .built li { font-size: 19px; } .built li:nth-child(3) { font-size: 17px; } }
+  .hero .fade-in { animation: up 1.1s cubic-bezier(.2, .7, .2, 1) both; }
+  .hero .d1 { animation-delay: .08s; } .hero .d2 { animation-delay: .18s; } .hero .d3 { animation-delay: .3s; } .hero .d4 { animation-delay: .5s; }
+  @keyframes up { from { opacity: 0; transform: translateY(22px); filter: blur(6px); } }
+  @media (prefers-reduced-motion: reduce) { .hero .fade-in { animation: none; } }
+
+  .sec { padding: 140px 0; }
+  @media (max-width: 720px) { .sec { padding: 96px 0; } }
+  .sec-head { display: grid; gap: 22px; margin-bottom: 64px; max-width: 760px; }
+
+  /* ---------- why ---------- */
+  .why { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  @media (max-width: 880px) { .why { grid-template-columns: minmax(0, 1fr); } }
+  .why article { background: var(--bg-2); padding: 36px 32px 32px; display: flex; flex-direction: column; gap: 14px; min-height: 280px; transition: background .3s; }
+  .why article:hover { background: #171717; }
+  .why .n { font: 500 13px var(--mono); color: var(--accent); }
+  .why p { margin: 0; color: #a3a3a3; flex: 1; }
+  .why .tag { font: 12px var(--mono); color: var(--dim); border-top: 1px solid var(--line); padding-top: 14px; }
+
+  /* ---------- how: sticky three.js stage + scrolling steps ---------- */
+  .how { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 48px; }
+  .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage.no-webgl::after { content: "Your browser has WebGL turned off, so the diagram is hidden. The steps on the right describe it."; position: absolute; inset: 40% 10% auto; color: var(--muted); text-align: center; }
+  .flabel { position: absolute; top: 0; left: 0; pointer-events: none; text-align: center; white-space: nowrap; transition: opacity .3s; }
+  .flabel b { display: block; font: 500 15px var(--sans); letter-spacing: -.01em; }
+  .flabel span { font: 11.5px var(--mono); color: var(--muted); }
+  .legend { position: absolute; left: 0; bottom: 36px; display: flex; gap: 20px; font: 12px var(--mono); color: var(--muted); }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: 1px; }
+  .steps { padding: 30vh 0 40vh; }
+  .step { min-height: 62vh; display: flex; flex-direction: column; justify-content: center; gap: 16px; opacity: .28; transition: opacity .5s; }
+  .step.on { opacity: 1; }
+  .step .n { font: 500 13px var(--mono); color: var(--accent); }
+  .step h3 { font-size: clamp(28px, 3vw, 38px); letter-spacing: -.035em; line-height: 1.05; }
+  .step p { margin: 0; color: #a9a9a9; font-size: 17px; max-width: 46ch; }
+  .step .proof { font: 12.5px var(--mono); color: var(--ink-2); background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 8px 12px; align-self: flex-start; max-width: 100%; overflow-x: auto; white-space: nowrap; }
+  @media (max-width: 880px) {
+    .how { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .stage { height: 48svh; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); margin: 0 -16px; }
+    .legend { bottom: 10px; left: 16px; }
+    .flabel b { font-size: 13px; }
+    .flabel span { display: none; }
+    .steps { padding: 8vh 0 20vh; }
+    .step { min-height: 55svh; justify-content: flex-start; padding-top: 4vh; }
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #101114; --panel: #17191d; --ink: #e9e9ec; --muted: #8b8f98; --line: #26292f;
-      --pos: #4cc38a; --neg: #f2786d; --accent: #8c9bff; --chip: #20232a;
-    }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 1080px; margin: 0 auto; padding: 32px 16px 64px; }
-  a { color: var(--accent); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  .mono { font-family: var(--mono); font-size: 13px; }
-  .muted { color: var(--muted); }
-  header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-  h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
-  h1 span { font-family: var(--mono); font-size: 15px; font-weight: 500; color: var(--muted); margin-left: 8px; }
-  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 36px 0 12px; font-weight: 600; }
-  .lede { margin: 0 0 8px; color: var(--muted); max-width: 68ch; }
-  .live { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pos); box-shadow: 0 0 0 0 var(--pos); animation: pulse 2s infinite; }
-  .dot.err { background: var(--neg); animation: none; }
-  @keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pos) 60%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-  .tile { background: var(--panel); padding: 16px; }
-  .tile .k { font-size: 12px; color: var(--muted); }
-  .tile .v { font-family: var(--mono); font-size: 20px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
-  .tile .s { font-size: 12px; color: var(--muted); margin-top: 2px; }
-  .pos { color: var(--pos); } .neg { color: var(--neg); }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
-  @media (max-width: 760px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { font-size: 12px; font-weight: 600; color: var(--muted); background: var(--panel); }
-  tr:last-child td { border-bottom: 0; }
-  td.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
-  .scroll { overflow-x: auto; }
-  .kv td:first-child { color: var(--muted); white-space: nowrap; width: 1%; }
-  .kv td:last-child { word-break: break-all; }
-  .chip { display: inline-block; padding: 1px 8px; border-radius: 99px; background: var(--chip); font-size: 12px; font-weight: 600; }
-  .chip.sale { color: var(--pos); } .chip.refund { color: var(--neg); } .chip.cost { color: var(--accent); }
-  .ext { font-size: 11px; margin-left: 4px; }
-  footer { margin-top: 40px; font-size: 13px; color: var(--muted); }
-  code { font-family: var(--mono); font-size: 12.5px; background: var(--chip); padding: 1px 5px; border-radius: 4px; }
-  .empty { padding: 20px 14px; color: var(--muted); }
+
+  /* ---------- guarantee ---------- */
+  .guar { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+  @media (max-width: 880px) { .guar { grid-template-columns: minmax(0, 1fr); } }
+  .checks { list-style: none; margin: 0; padding: 0; counter-reset: c; }
+  .checks li { counter-increment: c; position: relative; padding: 15px 20px 15px 60px; border-bottom: 1px solid var(--line); color: var(--ink-2); }
+  .checks li::before { content: counter(c, decimal-leading-zero); position: absolute; left: 20px; top: 15px; font: 12px/1.9 var(--mono); color: var(--accent); }
+  .checks li:last-child { border-bottom: 0; }
+  .checks-foot { padding: 14px 20px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); background: var(--panel-2); }
+
+  /* ---------- live ---------- */
+  .live-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-top: 20px; font-size: 14px; color: var(--muted); }
+  .status { display: inline-flex; align-items: center; gap: 10px; }
+  .status .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--pos); box-shadow: 0 0 0 0 rgba(95, 209, 154, .6); animation: pulse 2s infinite; }
+
+  /* ---------- agents ---------- */
+  .agents { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+  @media (max-width: 880px) { .agents { grid-template-columns: minmax(0, 1fr); } }
+  .agents h3 { margin-bottom: 10px; }
+  .agents > div > p { color: #a3a3a3; margin: 0 0 20px; min-height: 3.1em; }
+  .tools { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  .tools li { background: var(--panel); padding: 13px 16px; font-size: 14px; color: var(--muted); }
+  .tools code { background: none; padding: 0; color: var(--accent-2); font-size: 13px; margin-right: 8px; }
+
+  /* ---------- closing ---------- */
+  .close { padding: 160px 16px 180px; text-align: center; }
+  .close h2 { font-size: clamp(40px, 6.5vw, 88px); letter-spacing: -.05em; margin-bottom: 26px; }
+  .close p { margin: 0 auto 38px; }
 </style>
 </head>
 <body>
+
+<nav class="nav" aria-label="Main">
+  <a class="brand" href="/" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="15" width="18" height="3" rx="1.5" fill="#ededed"/><circle cx="12" cy="9" r="5" fill="#f26b1d"/></svg>tare</a>
+  <a class="hide-sm" href="#how">How it works</a>
+  <a class="hide-sm" href="#guarantee">Guarantee</a>
+  <a href="#agents">Agents</a>
+  <a href="/ledger">Ledger</a>
+</nav>
+
+<header class="hero glow-host" id="hero">
+  <div class="center">
+    <a class="badge fade-in" href="/ledger"><span class="dot" id="hero-dot"></span><span id="hero-badge">Live on Hedera testnet</span><b>See the ledger →</b></a>
+    <h1 class="fade-in d1"><span>Swap Quotes With</span><span>A Refund Guarantee</span></h1>
+    <p class="lede fade-in d2">Tare sells Uniswap pre-trade quotes to AI agents for a fraction of an HBAR. The terms are committed on Hedera before you sign, and if the fill misses the promise, the fee comes back on its own.</p>
+    <div class="ctas fade-in d3">
+      <a class="btn" href="/ledger">Open the live ledger <span class="arr">→</span></a>
+      <a class="btn ghost" href="#agents">Connect your agent</a>
+    </div>
+  </div>
+  <div class="built fade-in d4">
+    <p>Built on</p>
+    <ul><li>Uniswap</li><li>HEDERA</li><li>x402</li><li>ENS</li><li>ERC-8004</li></ul>
+  </div>
+</header>
+
 <main>
-  <header>
-    <h1>tare <span id="ens-name">tareagent.eth</span></h1>
-    <div class="live"><span class="dot" id="dot"></span><span id="status">reading chain…</span></div>
-  </header>
-  <p class="lede">An agent that sells Uniswap pre-trade quotes over x402 on Hedera, commits each quote's terms on HCS, and refunds automatically when a fill misses its promise. Everything below is read live in your browser from Sepolia ENS and the Hedera mirror node — nothing is served from our database.</p>
+  <section class="sec" id="why">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="eyebrow">What Tare is</span>
+        <h2>A quote is a promise.<br>Most cost nothing to break.</h2>
+        <p class="lede">Agents that trade need a price before they sign. Free quotes are stale, unaccountable and impossible to audit. Tare charges a little for each one and puts that fee behind the number it gives you.</p>
+      </div>
+      <div class="why reveal">
+        <article>
+          <span class="n">01</span>
+          <h3>Priced per call</h3>
+          <p>No API keys, no accounts, no subscription. An agent pays for exactly one quote in HBAR over x402, and only if the quote is delivered. A failed quote is never charged.</p>
+          <span class="tag">x402 · hedera:testnet</span>
+        </article>
+        <article>
+          <span class="n">02</span>
+          <h3>Committed in public</h3>
+          <p>Each quote's terms and the hash of its swap calldata are written to Hedera's consensus service with the payment. Anyone can recompute the hash and check it before signing.</p>
+          <span class="tag">keccak256 commitment → HCS</span>
+        </article>
+        <article>
+          <span class="n">03</span>
+          <h3>Refunded by code</h3>
+          <p>If the swap fills below the promised minimum inside the window, Tare reads the receipt on-chain and refunds the fee in HBAR. No forms, no arbiter, no waiting on a human.</p>
+          <span class="tag">Ethereum receipt → HBAR refund</span>
+        </article>
+      </div>
+    </div>
+  </section>
 
-  <h2>Profit &amp; loss · from HCS topic <a id="topic-link" class="mono" target="_blank" rel="noopener"></a></h2>
-  <div class="tiles">
-    <div class="tile"><div class="k">Price per quote</div><div class="v" id="t-price">–</div><div class="s">ENS <code>x402.price</code></div></div>
-    <div class="tile"><div class="k">Sales</div><div class="v" id="t-sales">–</div><div class="s" id="t-sales-s"></div></div>
-    <div class="tile"><div class="k">Revenue</div><div class="v" id="t-rev">–</div><div class="s" id="t-rev-s"></div></div>
-    <div class="tile"><div class="k">Costs</div><div class="v" id="t-cost">–</div><div class="s">paid to other services</div></div>
-    <div class="tile"><div class="k">Refunds</div><div class="v" id="t-ref">–</div><div class="s" id="t-ref-s"></div></div>
-    <div class="tile"><div class="k">Net</div><div class="v" id="t-net">–</div><div class="s" id="t-margin"></div></div>
-    <div class="tile"><div class="k">Guarantees kept</div><div class="v" id="t-kept">–</div><div class="s">ENS <code>guarantee.kept</code></div></div>
-  </div>
+  <section id="how">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="eyebrow">How it works</span>
+        <h2>One trade, end to end.</h2>
+        <p class="lede">Scroll through a single quote, from discovery to refund. Every arrow below is a real call or a real transaction.</p>
+      </div>
+      <div class="how">
+        <div class="stage" id="stage">
+          <div class="legend"><span><i style="background:#f4e4d2"></i>data</span><span><i style="background:#ffa24c"></i>HBAR</span></div>
+        </div>
+        <div class="steps">
+          <div class="step" data-step="0">
+            <span class="n">01 · Discover</span>
+            <h3>Your agent finds Tare on ENS.</h3>
+            <p>It resolves <code>tareagent.eth</code> on Sepolia. The text records carry everything it needs: the endpoint, the current price, the account to pay, the ledger topic and the guarantee record. Nothing is hard-coded on either side.</p>
+            <span class="proof">x402.price · x402.payTo · hcs.ledger · guarantee.kept</span>
+          </div>
+          <div class="step" data-step="1">
+            <span class="n">02 · Pay</span>
+            <h3>It pays for one quote in HBAR.</h3>
+            <p>The agent posts its trade to <code>/quote</code> and gets <code>402 Payment Required</code>. It pays the asked amount on Hedera over x402. Payment settles only when the quote succeeds.</p>
+            <span class="proof">402 → exact · hedera:testnet · payTo 0.0.11730021</span>
+          </div>
+          <div class="step" data-step="2">
+            <span class="n">03 · Quote</span>
+            <h3>Tare prices the route on Uniswap.</h3>
+            <p>Tare asks the Uniswap Trading API for the best classic route, then for the swap itself. Your agent gets the expected output, the price impact and calldata that's ready to sign.</p>
+            <span class="proof">Trading API /quote → /swap → calldata</span>
+          </div>
+          <div class="step" data-step="3">
+            <span class="n">04 · Commit</span>
+            <h3>The promise is written down first.</h3>
+            <p>Tare promises a minimum output, the quote minus 0.1%, valid for 30 blocks. It hashes those terms together with the calldata and writes the hash to Hedera's consensus service alongside the sale.</p>
+            <span class="proof">keccak256(terms, calldataHash) → HCS topic</span>
+          </div>
+          <div class="step" data-step="4">
+            <span class="n">05 · Refund</span>
+            <h3>A missed promise pays you back.</h3>
+            <p>Your agent sends the swap. If it was mined in time, from the quoted wallet, with Tare's exact calldata, and still filled below the promise, Tare verifies the receipt and refunds the fee in HBAR.</p>
+            <span class="proof">filled &lt; promisedMinOut → HBAR refund + HCS entry</span>
+          </div>
+          <div class="step" data-step="5">
+            <span class="n">06 · Reprice</span>
+            <h3>The books set the price.</h3>
+            <p>The HCS ledger is Tare's only source of truth. Tare recomputes its price from real costs plus margin, and its track record from refunds paid, then rewrites its ENS card when they move.</p>
+            <span class="proof">price = avg cost × 1.5 · floor 0.01 ℏ · write if Δ &gt; 10%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 
-  <div class="grid2">
-    <section>
-      <h2>ENS price card · Sepolia, ENSv2</h2>
-      <div class="panel"><table class="kv mono" id="ens"><tr><td class="empty" colspan="2">resolving…</td></tr></table></div>
-    </section>
-    <section>
-      <h2>Identity &amp; payment</h2>
-      <div class="panel"><table class="kv mono" id="ids"></table></div>
-      <h2>Live 402 challenge</h2>
-      <div class="panel"><table class="kv mono" id="challenge"><tr><td class="empty" colspan="2">asking /quote…</td></tr></table></div>
-    </section>
-  </div>
+  <section class="sec" id="guarantee">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="eyebrow">The guarantee</span>
+        <h2>The whole promise,<br>in one hash.</h2>
+        <p class="lede">Every guaranteed quote comes with a commitment your agent can recompute from the response. If the numbers or the calldata were changed after the fact, the hash on Hedera wouldn't match.</p>
+      </div>
+      <div class="guar">
+        <div class="code reveal">
+          <div class="bar"><span>src/guarantee.js</span><span>logged to HCS with the sale</span></div>
+<pre>commitmentHash = keccak256(abi.encode(
+  quoteId,        <span class="c">// 32 random bytes</span>
+  chainId,        <span class="c">// 1 or 11155111</span>
+  swapper,        <span class="c">// the wallet that must send the swap</span>
+  tokenIn,
+  tokenOut,
+  amountIn,
+  <span class="s">promisedMinOut</span>, <span class="c">// quoted output − 0.1%</span>
+  <span class="s">expiryBlock</span>,    <span class="c">// quote block + 30</span>
+  calldataHash    <span class="c">// keccak256(swap calldata)</span>
+))</pre>
+        </div>
+        <div class="panel reveal">
+          <ol class="checks">
+            <li>A paid quote with this <code>quoteId</code> is on the ledger</li>
+            <li>It hasn't been refunded already</li>
+            <li>The ledger entry still matches its commitment hash</li>
+            <li>The swap succeeded and came from the quoted wallet</li>
+            <li>It used the quoted calldata, byte for byte</li>
+            <li>It was mined at or before <code>expiryBlock</code></li>
+            <li>The token received is below <code>promisedMinOut</code></li>
+          </ol>
+          <div class="checks-foot">All seven pass → automatic HBAR refund, logged to HCS. Any one fails → refused with the reason.</div>
+        </div>
+      </div>
+    </div>
+  </section>
 
-  <h2>Ledger · every sale, cost and refund, newest first</h2>
-  <div class="panel scroll">
-    <table>
-      <thead><tr><th>#</th><th>Type</th><th class="num">HBAR</th><th>Counterparty</th><th>Payment tx</th><th>Quote commitment</th><th>When</th></tr></thead>
-      <tbody id="ledger"><tr><td class="empty" colspan="7">reading mirror node…</td></tr></tbody>
-    </table>
-  </div>
+  <section class="sec" id="live" style="padding-top:0">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="eyebrow">Running right now</span>
+        <h2>Open books.</h2>
+        <p class="lede">These numbers are read in your browser from Sepolia ENS and the Hedera mirror node, not from our server.</p>
+      </div>
+      <div class="tiles reveal">
+        <div class="tile"><div class="k">Price per quote</div><div class="v" id="l-price">–</div><div class="s">ENS <code>x402.price</code></div></div>
+        <div class="tile"><div class="k">Quotes sold</div><div class="v" id="l-sales">–</div><div class="s" id="l-sales-s">&nbsp;</div></div>
+        <div class="tile"><div class="k">Revenue</div><div class="v" id="l-rev">–</div><div class="s" id="l-rev-s">&nbsp;</div></div>
+        <div class="tile"><div class="k">Refunds paid</div><div class="v" id="l-ref">–</div><div class="s" id="l-ref-s">&nbsp;</div></div>
+        <div class="tile"><div class="k">Guarantees kept</div><div class="v" id="l-kept">–</div><div class="s">ENS <code>guarantee.kept</code></div></div>
+      </div>
+      <div class="live-row">
+        <span class="status"><span class="dot" id="l-dot"></span><span id="l-status">reading chain…</span></span>
+        <a class="link" href="/ledger">Every sale, cost and refund →</a>
+      </div>
+    </div>
+  </section>
 
-  <footer>
-    Buy a quote: <code>POST /quote</code> over x402 (HBAR on <code>hedera:testnet</code>). Claim a refund: <code>POST /claim-refund</code>. Machine-readable info: <a href="/info">/info</a>.
-    Refreshes every 30 s.
-  </footer>
+  <section class="sec" id="agents" style="padding-top:0">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="eyebrow">For agents</span>
+        <h2>Plug in. Pay. Trade.</h2>
+        <p class="lede">Use the local MCP server to give any MCP agent three tools, or call the endpoint yourself with any x402 client. Either way, your agent pays from its own Hedera account.</p>
+      </div>
+      <div class="agents">
+        <div class="reveal">
+          <h3>Local MCP server</h3>
+          <p>It runs on your machine and holds your key. It discovers Tare on ENS and won't pay a 402 that disagrees with the ENS card.</p>
+          <div class="code">
+            <div class="bar"><span>terminal</span><button class="copy" type="button">Copy</button></div>
+<pre>git clone https://github.com/Raveesh1007/Tare
+cd Tare &amp;&amp; npm install
+
+claude mcp add tare \
+  -e BUYER_ACCOUNT_ID=0.0.xxxxx \
+  -e BUYER_PRIVATE_KEY=302e... \
+  -e MAX_HBAR=0.1 \
+  -- node scripts/mcp-buyer.js</pre>
+          </div>
+          <ul class="tools">
+            <li><code>discover_tare</code>reads the live ENS card. Free.</li>
+            <li><code>buy_uniswap_quote</code>pays x402 in HBAR and returns a quote, calldata and guarantee.</li>
+            <li><code>claim_quote_refund</code>submits your swap tx and returns a refund or the reason.</li>
+          </ul>
+        </div>
+        <div class="reveal">
+          <h3>Plain x402</h3>
+          <p>Any x402 client works. HBAR isn't a default x402 asset, so allow it in your spend controls.</p>
+          <div class="code">
+            <div class="bar"><span>buy.js</span><button class="copy" type="button">Copy</button></div>
+<pre>import { wrapFetchWithPayment } from '@x402/fetch';
+import { x402Client } from '@x402/core/client';
+import { createClientHederaSigner } from '@x402/hedera';
+import { ExactHederaScheme } from '@x402/hedera/exact/client';
+import { PrivateKey } from '@hiero-ledger/sdk';
+
+const signer = createClientHederaSigner(ACCOUNT_ID,
+  PrivateKey.fromString(PRIVATE_KEY), { network: 'hedera:testnet' });
+const client = new x402Client()
+  .register('hedera:*', new ExactHederaScheme(signer))
+  <span class="c">// allow HBAR (0.0.0), at most 0.1 ℏ per quote</span>
+  .setSpendControls({ allowedAssets: [{ network: 'hedera:testnet',
+    asset: '0.0.0', maxAmountPerPayment: '10000000' }] });
+
+const res = await wrapFetchWithPayment(fetch, client)(
+  'https://tare-djha.onrender.com/quote', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ chainId: 1, tokenIn, tokenOut,
+    amount, swapper }),
+});
+const { quote, guarantee } = await res.json();</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
 </main>
 
+<div class="glow-host" id="close">
+  <section class="close">
+    <h2 class="reveal">Watch the books<br>in real time.</h2>
+    <p class="lede reveal">Every sale, every cost, every refund, with a HashScan link for each one.</p>
+    <a class="btn reveal" href="/ledger">Open the live ledger <span class="arr">→</span></a>
+  </section>
+
+<footer class="site">
+  <div class="wrap">
+    <span>tare · built for ETHGlobal Agentic Markets</span>
+    <nav aria-label="Footer">
+      <a href="/ledger">Ledger</a>
+      <a href="https://github.com/Raveesh1007/Tare" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://sepolia.app.ens.domains/tareagent.eth" target="_blank" rel="noopener">tareagent.eth</a>
+      <a href="https://hashscan.io/testnet/topic/0.0.11745397" target="_blank" rel="noopener">HCS ledger</a>
+      <a href="/info">/info</a>
+    </nav>
+  </div>
+</footer>
+</div>
+
 <script type="module">
-import { createPublicClient, http } from 'https://cdn.jsdelivr.net/npm/viem@2.58.10/+esm';
-import { sepolia } from 'https://cdn.jsdelivr.net/npm/viem@2.58.10/chains/+esm';
+import { mountGlow } from '/glow.js';
+import { mountFlow } from '/flow.js';
+import { $, hbar, loadLive } from '/live.js';
 
-const ENS_NAME = 'tareagent.eth';
-const TEST_BUYER = '0.0.11745388'; // our own test buyer: not outside revenue
-const REGISTRY_7930 = '0x00010000020128148004a818bfb912233c491871b3d84c89a494bd9e';
-const KEYS = ['x402.price', 'x402.network', 'x402.payTo', 'hcs.ledger', 'guarantee.kept', 'url', 'agent-endpoint[mcp]', `agent-registration[${REGISTRY_7930}][348]`];
-const MIRROR = 'https://testnet.mirrornode.hedera.com';
-const HS = 'https://hashscan.io/testnet';
+mountGlow($('hero'), { rise: 0.6, intensity: 1 });
+mountGlow($('close'), { rise: 0.62, intensity: 0.9 });
 
-const ens = createPublicClient({ chain: sepolia, transport: http('https://ethereum-sepolia-rpc.publicnode.com') });
-const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const hbar = (n) => `${+(+n).toFixed(4)} ℏ`;
-const short = (s, a = 6, b = 4) => (s && s.length > a + b + 1 ? `${s.slice(0, a)}…${s.slice(-b)}` : s);
-const txLink = (tx) => tx ? `<a href="${HS}/transaction/${esc(tx.replace('@', '-').replace(/\.(\d+)$/, '-$1'))}" target="_blank" rel="noopener">${esc(short(tx, 12, 6))}</a>` : '';
-const acct = (a) => a ? `<a href="${HS}/account/${esc(a)}" target="_blank" rel="noopener">${esc(a)}</a>${a === TEST_BUYER ? ' <span class="muted">(test buyer)</span>' : ''}` : '';
-const ago = (iso) => { const s = (Date.now() - Date.parse(iso)) / 1000; return s < 90 ? `${s | 0}s ago` : s < 5400 ? `${(s / 60) | 0}m ago` : s < 129600 ? `${(s / 3600) | 0}h ago` : `${(s / 86400) | 0}d ago`; };
-
-async function readEns() {
-  const vals = await Promise.all(KEYS.map((key) => ens.getEnsText({ name: ENS_NAME, key, universalResolverAddress: '0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe' }).catch(() => null)));
-  return Object.fromEntries(KEYS.map((k, i) => [k, vals[i]]));
-}
-
-async function readLedger(topic) {
-  const out = [];
-  for (let url = `/api/v1/topics/${topic}/messages?limit=100&order=asc`; url;) {
-    const page = await (await fetch(MIRROR + url)).json();
-    for (const m of page.messages ?? []) {
-      try { out.push({ ...JSON.parse(atob(m.message)), seq: m.sequence_number, ts: m.consensus_timestamp }); } catch { /* not ours */ }
-    }
-    url = page.links?.next;
+const setStep = mountFlow($('stage'));
+const steps = [...document.querySelectorAll('.step')];
+const io = new IntersectionObserver((entries) => {
+  for (const e of entries) {
+    if (!e.isIntersecting) continue;
+    steps.forEach((s) => s.classList.toggle('on', s === e.target));
+    setStep(+e.target.dataset.step);
   }
-  return out;
-}
+}, { rootMargin: '-55% 0px -44% 0px' });
+steps.forEach((s) => io.observe(s));
+// back to the overview when the section is scrolled out above
+new IntersectionObserver(([e]) => { if (!e.isIntersecting && e.boundingClientRect.top > 0) { setStep(-1); steps.forEach((s) => s.classList.remove('on')); } }).observe($('how'));
 
-async function readChallenge() {
-  const r = await fetch('/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
-  const h = r.headers.get('payment-required');
-  return { status: r.status, req: h ? JSON.parse(atob(h)).accepts?.[0] : null };
-}
+const rv = new IntersectionObserver((entries) => entries.forEach((e) => e.isIntersecting && (e.target.classList.add('in'), rv.unobserve(e.target))), { rootMargin: '0px 0px -10% 0px' });
+document.querySelectorAll('.reveal').forEach((el) => rv.observe(el));
 
-function renderEns(rec) {
-  $('ens').innerHTML = KEYS.map((k) => {
-    let v = rec[k];
-    if (v && /^https?:\/\//.test(v)) v = `<a href="${esc(v)}" target="_blank" rel="noopener">${esc(v)}</a>`;
-    else v = v == null ? '<span class="neg">unset</span>' : esc(v);
-    const label = k.startsWith('agent-registration') ? 'agent-registration[…][348]' : k;
-    return `<tr><td title="${esc(k)}">${esc(label)}</td><td>${v}</td></tr>`;
-  }).join('') + `<tr><td>resolve it</td><td><a href="https://sepolia.app.ens.domains/${ENS_NAME}" target="_blank" rel="noopener">sepolia.app.ens.domains ↗</a></td></tr>`;
-}
-
-function renderIds(rec) {
-  const rows = [
-    ['payTo', acct(rec['x402.payTo'])],
-    ['network', esc(rec['x402.network'])],
-    ['HCS ledger', rec['hcs.ledger'] ? `<a href="${HS}/topic/${esc(rec['hcs.ledger'])}" target="_blank" rel="noopener">${esc(rec['hcs.ledger'])}</a>` : ''],
-    ['ERC-8004', `agent <b>348</b> · <a href="${HS}/contract/0x8004A818BFB912233c491871b3d84c89A494BD9e" target="_blank" rel="noopener">Identity Registry ↗</a>`],
-    ['ENS', `<a href="https://sepolia.app.ens.domains/${ENS_NAME}" target="_blank" rel="noopener">${ENS_NAME}</a>`],
-  ];
-  $('ids').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
-}
-
-function renderChallenge(c, rec) {
-  if (!c.req) { $('challenge').innerHTML = `<tr><td class="empty" colspan="2">HTTP ${c.status}, no x402 challenge</td></tr>`; return; }
-  const amt = Number(c.req.amount) / 1e8;
-  const matches = Math.abs(amt - Number(rec['x402.price'])) / amt <= 0.1;
-  $('challenge').innerHTML = [
-    ['status', `<span class="neg">${c.status} Payment Required</span>`],
-    ['amount', `${hbar(amt)} <span class="muted">(${esc(c.req.amount)} tinybar)</span> ${matches ? '<span class="pos">· matches ENS</span>' : '<span class="neg">· ENS differs</span>'}`],
-    ['asset', esc(c.req.asset === '0.0.0' ? 'HBAR (0.0.0)' : c.req.asset)],
-    ['payTo', acct(c.req.payTo)],
-    ['scheme', `${esc(c.req.scheme)} · ${esc(c.req.network)}`],
-  ].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
-}
-
-function renderLedger(msgs, rec) {
-  const sales = msgs.filter((m) => m.t === 'sale'), costs = msgs.filter((m) => m.t === 'cost'), refunds = msgs.filter((m) => m.t === 'refund');
-  const sum = (a) => a.reduce((s, m) => s + (+m.hbar || 0), 0);
-  const rev = sum(sales), cost = sum(costs), ref = sum(refunds), net = rev - cost - ref;
-  const outside = sales.filter((m) => m.payer && m.payer !== TEST_BUYER);
-  const made = sales.filter((m) => m.commitmentHash).length;
-  $('t-price').textContent = rec['x402.price'] ? hbar(+rec['x402.price']) : '–';
-  $('t-sales').textContent = sales.length;
-  $('t-sales-s').textContent = `${outside.length} from outside buyers`;
-  $('t-rev').textContent = hbar(rev);
-  $('t-rev-s').textContent = `${hbar(sum(outside))} outside`;
-  $('t-cost').textContent = hbar(cost);
-  $('t-ref').textContent = hbar(ref);
-  $('t-ref-s').textContent = `${refunds.length} paid`;
-  $('t-net').textContent = hbar(net);
-  $('t-net').className = `v ${net >= 0 ? 'pos' : 'neg'}`;
-  $('t-margin').textContent = rev ? `${((net / rev) * 100).toFixed(1)}% margin` : 'no revenue yet';
-  $('t-kept').textContent = rec['guarantee.kept'] ?? `${made - refunds.length}/${made}`;
-
-  if (!msgs.length) { $('ledger').innerHTML = '<tr><td class="empty" colspan="7">no entries yet</td></tr>'; return; }
-  $('ledger').innerHTML = msgs.slice().reverse().map((m) => {
-    const who = m.t === 'sale' ? acct(m.payer) : m.t === 'refund' ? `→ ${acct(m.to)}` : esc(m.to ?? m.service ?? '');
-    const commit = m.commitmentHash
-      ? `<span title="${esc(m.commitmentHash)}">${esc(short(m.commitmentHash))}</span> <span class="muted">min ${esc(m.promisedMinOut)} by blk ${esc(m.expiryBlock)}</span>`
-      : m.t === 'refund' ? `<span class="muted">swap</span> ${esc(short(m.swapTxHash))}` : '<span class="muted">–</span>';
-    return `<tr>
-      <td class="mono"><a href="${HS}/transaction/${esc(m.ts)}" target="_blank" rel="noopener" title="HCS message">${m.seq}</a></td>
-      <td><span class="chip ${esc(m.t)}">${esc(m.t)}</span></td>
-      <td class="num ${m.t === 'sale' ? 'pos' : 'neg'}">${m.t === 'sale' ? '+' : '−'}${(+m.hbar).toFixed(4)}</td>
-      <td class="mono">${who}</td>
-      <td class="mono">${txLink(m.tx)}</td>
-      <td class="mono">${commit}</td>
-      <td class="muted" title="${esc(m.at)}">${m.at ? ago(m.at) : ''}</td>
-    </tr>`;
-  }).join('');
-}
+document.querySelectorAll('.copy').forEach((b) => b.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(b.closest('.code').querySelector('pre').innerText); b.textContent = 'Copied'; }
+  catch { b.textContent = 'Select & copy'; }
+  setTimeout(() => (b.textContent = 'Copy'), 1600);
+}));
 
 async function tick() {
   try {
-    const [rec, challenge] = await Promise.all([readEns(), readChallenge().catch(() => ({ status: 'error' }))]);
-    const topic = rec['hcs.ledger'];
-    if (!topic) throw new Error('hcs.ledger not set on ENS');
-    $('topic-link').textContent = topic;
-    $('topic-link').href = `${HS}/topic/${topic}`;
-    const msgs = await readLedger(topic); // the topic itself comes from ENS: no hard-coded ledger
-    renderEns(rec); renderIds(rec); renderChallenge(challenge, rec); renderLedger(msgs, rec);
-    $('dot').className = 'dot';
-    $('status').textContent = `live · updated ${new Date().toLocaleTimeString()}`;
+    const { s } = await loadLive();
+    if (s.price != null) { $('l-price').textContent = hbar(s.price); $('hero-badge').textContent = `Live on Hedera · ${hbar(s.price)} per quote`; }
+    $('l-sales').textContent = s.sales.length;
+    $('l-sales-s').textContent = `${s.outside.length} from outside buyers`;
+    $('l-rev').textContent = hbar(s.rev);
+    $('l-rev-s').textContent = s.margin == null ? 'no revenue yet' : `${s.margin.toFixed(1)}% net margin`;
+    $('l-ref').textContent = hbar(s.ref);
+    $('l-ref-s').textContent = `${s.refunds.length} paid`;
+    $('l-kept').textContent = s.kept;
+    $('l-dot').className = 'dot';
+    $('l-status').textContent = `live · updated ${new Date().toLocaleTimeString()}`;
   } catch (e) {
-    $('dot').className = 'dot err';
-    $('status').textContent = `read failed: ${e.message}`;
+    $('l-dot').className = 'dot err';
+    $('hero-dot').className = 'dot err';
+    $('l-status').textContent = `read failed: ${e.message}`;
   }
 }
 tick();
