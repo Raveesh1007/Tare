@@ -160,10 +160,11 @@ function renderLedger(msgs, s) {
 
   if (!msgs.length) { $('ledger').innerHTML = '<tr><td class="empty" colspan="7">no entries yet</td></tr>'; return; }
   $('ledger').innerHTML = msgs.slice().reverse().map((m) => {
-    const who = m.t === 'sale' ? acct(m.payer) : m.t === 'refund' ? `→ ${acct(m.to)}` : esc(m.to ?? m.service ?? '');
+    const who = m.t === 'sale' ? acct(m.payer) : m.t === 'refund' ? `→ ${acct(m.to)}` : `→ ${acct(m.to)} <span class="muted">${esc(m.service ?? '')}</span>`;
     const commit = m.commitmentHash
       ? `<span title="${esc(m.commitmentHash)}">${esc(short(m.commitmentHash))}</span> <span class="muted">min ${esc(m.promisedMinOut)} by blk ${esc(m.expiryBlock)}</span>`
-      : m.t === 'refund' ? `<span class="muted">swap</span> ${esc(short(m.swapTxHash))}` : '<span class="muted">–</span>';
+      : m.t === 'refund' ? `<span class="muted">swap</span> ${esc(short(m.swapTxHash))}`
+      : m.t === 'cost' ? `<span class="muted">${esc(m.pair ?? '')} snapshot${m.quoteId ? ` after ${esc(short(m.quoteId))}` : ''}</span>` : '<span class="muted">–</span>';
     return `<tr>
       <td class="mono">${ext(`${HS}/transaction/${m.ts}`, m.seq)}</td>
       <td><span class="chip ${esc(m.t)}">${esc(m.t)}</span></td>
