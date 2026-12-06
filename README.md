@@ -44,18 +44,44 @@ sequenceDiagram
 | ERC-8004 | agent `348` in the [Identity Registry](https://hashscan.io/testnet/contract/0x8004A818BFB912233c491871b3d84c89A494BD9e) |
 | Directory | listed in the Blocky402 [bazaar](https://api.testnet.blocky402.com/discovery/resources?limit=100) |
 
+## Economic model
+
+Revenue is the quote fee, paid in HBAR over x402. Each sale also costs Tare 0.01 HBAR, which it pays oracle7 for the ETH snapshot it ships with the quote. Refunds return only the fee. Every sale, cost and refund is an HCS message, so the books can be replayed from the ledger and each payment checked on HashScan. The [ledger page](https://tare-djha.onrender.com/ledger) does this live and splits out sales from outside buyers. Test-buyer sales are marked and do not count as outside revenue.
+
 ## Where each piece lives
 
 | Piece | Code |
 |---|---|
-| x402 payments on Hedera | [`src/server.js`](src/server.js) |
-| Uniswap Trading API (v2/v3/v4, Universal Router 2.0) | [`src/uniswap.js`](src/uniswap.js) |
-| Promise hash and refunds | [`src/guarantee.js`](src/guarantee.js) |
-| HCS ledger | [`src/ledger.js`](src/ledger.js) |
-| ENS price card and ENSIP-25 link to ERC-8004 | [`src/ens.js`](src/ens.js) |
-| Paying oracle7 | [`src/oracle.js`](src/oracle.js) |
+| x402 paywall on `/quote`, sale hook | [`src/server.js:26-38`](src/server.js#L26-L38), [`46-86`](src/server.js#L46-L86) |
+| Uniswap Trading API `/quote` (v2/v3/v4) | [`src/uniswap.js:22-33`](src/uniswap.js#L22-L33) |
+| Uniswap `/swap` calldata, Universal Router 2.0 | [`src/uniswap.js:3-11`](src/uniswap.js#L3-L11), [`35-38`](src/uniswap.js#L35-L38) |
+| Promise hash | [`src/guarantee.js:22-48`](src/guarantee.js#L22-L48) |
+| Refund checks and payout | [`src/guarantee.js:50`](src/guarantee.js#L50) |
+| HCS ledger | [`src/ledger.js:20`](src/ledger.js#L20) |
+| ENS price card and ENSIP-25 link to ERC-8004 | [`src/ens.js:32`](src/ens.js#L32) |
+| Paying oracle7 | [`src/oracle.js:29`](src/oracle.js#L29) |
 | Local MCP server for buyer agents | [`scripts/mcp-buyer.js`](scripts/mcp-buyer.js) |
 | Live site | [`public/`](public) |
+
+Uniswap feedback is in [`FEEDBACK.md`](FEEDBACK.md).
+
+## Setup
+
+```bash
+npm install
+cp .env.example .env   # then fill in the values below
+npm start
+```
+
+| Variable | What for |
+|---|---|
+| `HEDERA_ACCOUNT_ID`, `HEDERA_PRIVATE_KEY` | Tare's own Hedera testnet account: receives fees, pays oracle7 and refunds, writes HCS |
+| `HCS_TOPIC_ID` | Ledger topic. If unset, the server creates a new one |
+| `UNISWAP_API_KEY` | Uniswap Trading API |
+| `MAINNET_RPC_URL`, `SEPOLIA_RPC_URL` | Optional. RPCs for swap receipts and ENS (public nodes by default) |
+| `MARGIN`, `PRICE_HBAR` | Optional. Margin over cost (default 0.5) and price floor (default 0.01) |
+
+Buy a quote with `npm run buy` (needs `BUYER_ACCOUNT_ID` and `BUYER_PRIVATE_KEY`).
 
 ## Proof
 
