@@ -71,14 +71,9 @@ claude mcp add tare \
 
 The MCP server runs on your machine and holds your key. Its tools are `discover_tare`, `buy_uniswap_quote` and `claim_quote_refund`. It reads Tare's endpoint and price from ENS and refuses to pay a 402 that disagrees with them.
 
-## Run it
+## Built with Claude Code
 
-```bash
-npm install
-npm start
-```
-
-Set `HEDERA_ACCOUNT_ID`, `HEDERA_PRIVATE_KEY`, `UNISWAP_API_KEY` and `HCS_TOPIC_ID` in `.env`.
+Tare is built with [Claude Code](https://claude.com/claude-code) in the terminal. The goals and the spec come from the author. Claude Code writes and edits the code, runs the live tests and attacks against the deployed server, and checks the pages in a browser. The author reviews every result and decides what gets committed.
 
 ## Notes
 
