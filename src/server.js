@@ -7,6 +7,7 @@ import { getQuote } from './uniswap.js';
 import { initLedger, record } from './ledger.js';
 import { issue, claimRefund } from './guarantee.js';
 import { refreshCard, currentPrice, ENS_NAME, pricing } from './ens.js';
+import { buySnapshot, latestMarket, pairFor } from './oracle.js';
 import { Agent, setGlobalDispatcher } from 'undici';
 
 // some links take >10s to connect to the facilitator
@@ -30,6 +31,9 @@ resourceServer.onAfterSettle(async ({ result, requirements, transportContext }) 
   record('sale', Number(result.amount ?? requirements.amount) / 1e8, result.transaction, { payer: result.payer, ...guarantee })
     .then(refreshSoon)
     .catch((e) => console.error('ledger write failed', result.transaction, e.message));
+  // only a settled sale buys market data, so replayed or failed payments can't make Tare spend
+  const pair = pairFor(transportContext.request?.adapter?.getBody?.());
+  if (pair) buySnapshot(pair, guarantee?.quoteId).then(refreshSoon).catch((e) => console.error('oracle7 purchase failed', e.message));
 });
 
 const app = express();
@@ -59,7 +63,7 @@ app.post('/quote', async (req, res) => {
   }
   try {
     const q = await getQuote(req.body);
-    res.json({ ...q, guarantee: issue(req.body, q) });
+    res.json({ ...q, market: latestMarket(pairFor(req.body)), guarantee: issue(req.body, q) });
   } catch (e) {
     res.status(e.status && e.status < 500 ? 400 : 502).json({ error: e.message });
   }
